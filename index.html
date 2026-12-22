@@ -33,6 +33,8 @@ const CONFIG = {
   .lien { background:none; color:var(--doux); text-decoration:underline; font-weight:400; padding:8px 0; width:100%; margin-top:6px; }
   :focus-visible { outline:3px solid #2867c9; outline-offset:2px; }
   label { display:block; font-weight:600; margin-bottom:5px; }
+  #ouvrir { position:fixed; z-index:1000; top:16px; left:16px; background:var(--fond); color:var(--encre); box-shadow:0 2px 12px #1d243340; }
+  #fermer { float:right; margin:-6px -8px 0 8px; padding:6px 8px; background:none; color:var(--doux); font-weight:400; font-size:.9rem; text-decoration:underline; }
   .duo { display:grid; grid-template-columns:3fr 2fr; gap:10px; }
   input[type=text], select { font:inherit; width:100%; padding:10px 12px; border:1px solid #8a92a3; border-radius:7px; background:#fff; color:inherit; height:46px; }
   #choix { list-style:none; margin:6px 0 0; padding:0; border:1px solid var(--trait); border-radius:7px; overflow:hidden; }
@@ -44,15 +46,17 @@ const CONFIG = {
   #message { margin:12px 0 0; font-size:.93rem; } #message:empty { display:none; } #message.erreur { color:#a82310; }
   .placer #carte { cursor:crosshair; }
   [hidden] { display:none !important; }
-  .obs #panneau, .obs .leaflet-control-zoom { display:none; }
+  .obs #panneau, .obs #ouvrir, .obs .leaflet-control-zoom { display:none; }
   .leaflet-popup-content { font:15px/1.4 system-ui, sans-serif; max-height:220px; overflow:auto; }
   .noms { margin-top:4px; overflow-wrap:anywhere; }
-  @media (max-width:600px) { #panneau { top:auto; bottom:22px; left:8px; right:8px; width:auto; max-height:55%; padding:16px; } }
+  @media (max-width:600px) { #ouvrir { top:auto; bottom:28px; left:8px; } #panneau { top:auto; bottom:22px; left:8px; right:8px; width:auto; max-height:55%; padding:16px; } }
 </style>
 </head>
 <body>
 <div id="carte"></div>
+<button id="ouvrir" type="button" hidden>Afficher le panneau</button>
 <main id="panneau">
+  <button id="fermer" type="button">Masquer</button>
   <h1 id="titre"></h1>
   <p class="doux" id="compteur">Chargement...</p>
   <p>Bienvenue à Bobotland, le seul pays peuplé uniquement de viewers de kafkalino !
@@ -65,6 +69,11 @@ const CONFIG = {
 
   <form id="apres" hidden>
     <p>Connecté : <strong id="qui"></strong></p>
+    <div id="place" hidden>
+      <p>Ton drapeau est planté à <strong id="maville"></strong>, <span id="monmode"></span>.</p>
+      <button class="principal" type="button" id="modifier">Modifier mon point</button>
+    </div>
+    <div id="saisie" hidden>
     <div class="duo">
       <div><label for="pays">Pays</label><select id="pays"></select></div>
       <div><label for="cp">Code postal</label><input type="text" id="cp" autocomplete="postal-code" maxlength="10" aria-describedby="aidecp"></div>
@@ -81,6 +90,8 @@ const CONFIG = {
     </div>
     <label class="case"><input type="checkbox" id="visible"><span>Afficher mon pseudo publiquement sur la carte. Sinon, mon point reste anonyme.</span></label>
     <button class="principal" id="envoyer" disabled>M'ajouter à la carte</button>
+    <button class="lien" type="button" id="annuler" hidden>Annuler</button>
+    </div>
     <button class="lien" type="button" id="retirer">Me retirer de la carte</button>
   </form>
   <p id="message" role="status"></p>
@@ -172,6 +183,26 @@ async function envoyer(donnees) {
   await charger();
 }
 
+// Point déjà enregistré : undefined si inconnu, null si aucun, sinon { ville, visible }.
+let monPoint;
+function montrer(modifier) {
+  const v = monPoint && parId.get(monPoint.ville), resume = !!v && !modifier;
+  $("place").hidden = !resume;
+  $("saisie").hidden = resume;
+  $("annuler").hidden = !(v && modifier);
+  $("retirer").hidden = monPoint === null;
+  $("envoyer").textContent = v ? "Déplacer mon point" : "M'ajouter à la carte";
+  if (v) {
+    $("maville").textContent = nomVille(v);
+    $("monmode").textContent = monPoint.visible ? "avec ton pseudo" : "en anonyme";
+    $("visible").checked = monPoint.visible;
+  }
+  if (resume) { document.body.classList.remove("placer"); $("recherche").hidden = true; }
+  else $("cp").focus();
+}
+$("modifier").onclick = () => { $("cp").value = $("ville").value = ""; choisir(null); dire(""); montrer(true); };
+$("annuler").onclick = () => { clearTimeout(attente); demande++; choisir(null); dire(""); montrer(false); };
+
 // Connexion Twitch
 $("connexion").onclick = () => {
   if (demo) return dire("Mode exemple : remplis CONFIG en haut du fichier pour activer la connexion.");
@@ -195,9 +226,17 @@ async function retourTwitch() {
     if (!r.ok) throw new Error();
     $("qui").textContent = (await r.json()).login;
     jeton = recu;
-    $("avant").hidden = true; $("apres").hidden = false;
-    $("cp").focus();
-  } catch { dire("Twitch n'a pas confirmé la connexion. Réessaie.", true); }
+  } catch { return dire("Twitch n'a pas confirmé la connexion. Réessaie.", true); }
+  $("avant").hidden = true; $("apres").hidden = false; $("retirer").hidden = true;
+  dire("Recherche de ton point...");
+  try {
+    const r = await (await fetch(CONFIG.SCRIPT_URL, { method: "POST", body: JSON.stringify({ jeton, action: "consulter" }) })).json();
+    if (r.ok) monPoint = r.point;
+  } catch { /* le formulaire reste utilisable */ }
+  dire("");
+  montrer(false);
+  const v = monPoint && parId.get(monPoint.ville);
+  if (v) carte.setView([v[3], v[4]], 8);
 }
 
 // Formulaire
@@ -302,15 +341,29 @@ $("ville").oninput = () => {
 
 async function action(donnees, succes) {
   $("envoyer").disabled = $("retirer").disabled = true; dire("Un instant...");
-  try { await envoyer(donnees); dire(succes); apercu.remove(); }
+  let reussi = false;
+  try { await envoyer(donnees); reussi = true; }
   catch (e) { dire(e.message && !(e instanceof TypeError) && !(e instanceof SyntaxError) ? e.message : "L'envoi a échoué. Réessaie.", true); }
-  $("envoyer").disabled = !choisie; $("retirer").disabled = false;
+  $("retirer").disabled = false;
+  if (reussi) {
+    monPoint = donnees.action === "ajouter" ? { ville: donnees.ville, visible: donnees.visible } : null;
+    $("cp").value = $("ville").value = ""; choisir(null);
+    montrer(false); dire(succes);
+  }
+  $("envoyer").disabled = !choisie;
 }
 $("apres").onsubmit = e => {
   e.preventDefault();
   if (choisie) action({ action: "ajouter", ville: choisie[0], visible: $("visible").checked }, "C'est fait, tu es sur la carte !");
 };
 $("retirer").onclick = () => action({ action: "retirer" }, "Tu n'es plus sur la carte.");
+
+function panneau(ouvert) {
+  $("panneau").hidden = !ouvert; $("ouvrir").hidden = ouvert;
+  $(ouvert ? "fermer" : "ouvrir").focus();
+}
+$("fermer").onclick = () => panneau(false);
+$("ouvrir").onclick = () => panneau(true);
 
 charger();
 if (!obs) retourTwitch(); else setInterval(charger, 15000);
