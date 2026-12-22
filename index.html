@@ -42,6 +42,7 @@ const CONFIG = {
   .case { display:flex; gap:10px; align-items:flex-start; font-weight:400; margin:16px 0; }
   .case input { width:18px; height:18px; margin:3px 0 0; flex:none; }
   #message { margin:12px 0 0; font-size:.93rem; } #message:empty { display:none; } #message.erreur { color:#a82310; }
+  .placer #carte { cursor:crosshair; }
   [hidden] { display:none !important; }
   .obs #panneau, .obs .leaflet-control-zoom { display:none; }
   .leaflet-popup-content { font:15px/1.4 system-ui, sans-serif; max-height:220px; overflow:auto; }
@@ -70,9 +71,10 @@ const CONFIG = {
     </div>
     <p class="doux" id="aidecp" style="margin-top:6px">Il sert seulement à trouver la ville, il n'est pas enregistré.</p>
     <p id="resultat" role="status" hidden>Ton drapeau ira à <strong id="trouvee"></strong></p>
-    <button class="lien" type="button" id="manuel">Choisir la ville moi-même</button>
+    <button class="lien" type="button" id="manuel" aria-expanded="false">Placer mon point moi-même</button>
     <div id="recherche" hidden>
-    <label for="ville">Ville</label>
+    <p>Clique n'importe où sur la carte : ton point ira sur la ville la plus proche de ton clic. Pas obligé que ce soit chez toi.</p>
+    <label for="ville">Ou tape une ville</label>
     <input type="text" id="ville" autocomplete="off" placeholder="Ex. : Cholet" aria-describedby="aide">
     <ul id="choix"></ul>
     <p class="doux" id="aide" style="margin-top:6px">Villes de plus de 7 000 habitants.</p>
@@ -202,11 +204,15 @@ async function retourTwitch() {
 const listePays = [...new Set(VILLES.map(v => v[2]))].map(c => [c, pays.of(c)]).sort((a, b) => a[1].localeCompare(b[1], "fr"));
 $("pays").append(...listePays.map(([c, n]) => new Option(n, c, c === "FR", c === "FR")));
 
-function choisir(v) {
+// Rond en pointillés : aperçu du point avant validation.
+const apercu = L.circleMarker([0, 0], { radius: 13, color: "#1d2433", weight: 3, dashArray: "5 5", fill: false, interactive: false });
+
+function choisir(v, zoomer = true) {
   choisie = v;
+  if (v) apercu.setLatLng([v[3], v[4]]).addTo(carte); else apercu.remove();
   $("envoyer").disabled = !v;
   $("resultat").hidden = !v;
-  if (v) { $("trouvee").textContent = nomVille(v); carte.setView([v[3], v[4]], 8); $("envoyer").scrollIntoView({ block: "end" }); }
+  if (v) { $("trouvee").textContent = nomVille(v); if (zoomer) carte.setView([v[3], v[4]], 8); $("envoyer").scrollIntoView({ block: "end" }); }
 }
 
 // Position approximative d'un code postal : [latitude, longitude], ou null s'il est inconnu.
@@ -252,19 +258,28 @@ $("cp").oninput = $("pays").onchange = () => {
     try {
       const lieu = await situer(cc, cp);
       if (n !== demande) return;
-      if (!lieu) return dire("Code postal introuvable. Vérifie-le, ou choisis la ville toi-même.", true);
+      if (!lieu) return dire("Code postal introuvable. Vérifie-le, ou place ton point toi-même.", true);
       dire("");
       // L'outre-mer a des codes postaux français mais ses propres codes pays.
       choisir(plusProche(lieu, cc === "FR" && /^9[78]/.test(cp) ? null : cc));
     } catch {
-      if (n === demande) dire("Recherche impossible pour le moment. Choisis la ville toi-même.", true);
+      if (n === demande) dire("Recherche impossible pour le moment. Place ton point toi-même.", true);
     }
   }, 500);
 };
 $("manuel").onclick = () => {
-  $("recherche").hidden = !$("recherche").hidden;
-  if (!$("recherche").hidden) $("ville").focus();
+  const ouvert = $("recherche").hidden;
+  $("recherche").hidden = !ouvert;
+  $("manuel").setAttribute("aria-expanded", ouvert);
+  document.body.classList.toggle("placer", ouvert);
 };
+carte.on("click", e => {
+  if (!jeton || $("recherche").hidden) return;
+  clearTimeout(attente); demande++; dire("");
+  $("cp").value = $("ville").value = ""; $("choix").replaceChildren();
+  const p = e.latlng.wrap();
+  choisir(plusProche([p.lat, p.lng]), false);
+});
 
 $("ville").oninput = () => {
   clearTimeout(attente); demande++; choisir(null);
@@ -287,7 +302,7 @@ $("ville").oninput = () => {
 
 async function action(donnees, succes) {
   $("envoyer").disabled = $("retirer").disabled = true; dire("Un instant...");
-  try { await envoyer(donnees); dire(succes); }
+  try { await envoyer(donnees); dire(succes); apercu.remove(); }
   catch (e) { dire(e.message && !(e instanceof TypeError) && !(e instanceof SyntaxError) ? e.message : "L'envoi a échoué. Réessaie.", true); }
   $("envoyer").disabled = !choisie; $("retirer").disabled = false;
 }
