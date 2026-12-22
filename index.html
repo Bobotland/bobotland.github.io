@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>La carte des viewers</title>
+<title>Bobotland</title>
+<meta name="description" content="Le seul pays peuplé uniquement de viewers de kafkalino">
 <script>
 // À REMPLIR
 const CONFIG = {
-  TITRE: "La carte des viewers",
+  TITRE: "Bobotland",
   TWITCH_CLIENT_ID: "",   // identifiant client de l'application Twitch
   SCRIPT_URL: "",         // adresse du script Google, finit par /exec
 };
@@ -52,9 +53,11 @@ const CONFIG = {
 <main id="panneau">
   <h1 id="titre"></h1>
   <p class="doux" id="compteur">Chargement...</p>
+  <p>Bienvenue à Bobotland, le seul pays peuplé uniquement de viewers de kafkalino !
+    Plante ton drapeau dans la grande ville la plus proche de chez toi.
+    <strong>Ton village, lui, reste top secret.</strong></p>
 
   <section id="avant">
-    <p>Ajoute-toi à la carte : connecte-toi, puis choisis la grande ville la plus proche de chez toi.</p>
     <button class="principal" id="connexion">Se connecter avec Twitch</button>
   </section>
 
@@ -63,7 +66,7 @@ const CONFIG = {
     <label for="ville">Grande ville la plus proche</label>
     <input type="text" id="ville" autocomplete="off" placeholder="Ex. : Cholet" aria-describedby="aide">
     <ul id="choix"></ul>
-    <p class="doux" id="aide" style="margin-top:6px">Villes de plus de 15 000 habitants. Pas besoin d'indiquer ta commune.</p>
+    <p class="doux" id="aide" style="margin-top:6px">Villes de plus de 15 000 habitants.</p>
     <label class="case"><input type="checkbox" id="visible"><span>Afficher mon pseudo publiquement sur la carte. Sinon, mon point reste anonyme.</span></label>
     <button class="principal" id="envoyer" disabled>M'ajouter à la carte</button>
     <button class="lien" type="button" id="retirer">Me retirer de la carte</button>
