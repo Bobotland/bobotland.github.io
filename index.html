@@ -75,7 +75,7 @@ const CONFIG = {
     <div id="recherche" hidden>
     <p>Clique n'importe où sur la carte : ton point ira sur la ville la plus proche de ton clic. Pas obligé que ce soit chez toi.</p>
     <label for="ville">Ou tape une ville</label>
-    <input type="text" id="ville" autocomplete="off" placeholder="Ex. : Cholet" aria-describedby="aide">
+    <input type="text" id="ville" autocomplete="off" placeholder="Ex. : Nantes" aria-describedby="aide">
     <ul id="choix"></ul>
     <p class="doux" id="aide" style="margin-top:6px">Villes de plus de 7 000 habitants.</p>
     </div>
@@ -152,7 +152,7 @@ function dire(texte, erreur) { $("message").textContent = texte; $("message").cl
 async function charger() {
   if (demo) {
     const id = (nom, cc) => VILLES.find(v => v[1] === nom && v[2] === cc)[0];
-    return afficher([[id("Cholet", "FR"), "exemple_1"], [id("Cholet", "FR"), "exemple_2"], [id("Cholet", "FR"), ""],
+    return afficher([[id("Nantes", "FR"), "exemple_1"], [id("Nantes", "FR"), "exemple_2"], [id("Nantes", "FR"), ""],
       [id("Lyon", "FR"), "exemple_3"], [id("Rennes", "FR"), ""], [id("Bruxelles", "BE"), "exemple_4"], [id("Montréal", "CA"), "exemple_5"]]);
   }
   try {
